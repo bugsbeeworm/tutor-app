@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion de tutorat · Tutoring Manager · 家教管理</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: #f2f5f9; color: #223; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 12px 90px; }
+  header { display: flex; align-items: center; justify-content: space-between;
+           flex-wrap: wrap; gap: 8px; padding: 16px 4px 10px; }
+  header h1 { font-size: 24px; color: #173a6b; }
+  .lang-switch { display: flex; gap: 4px; }
+  .lang-switch button { border: 1.5px solid #c9d8ea; background: #fff; color: #456;
+    font-size: 13px; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+  .lang-switch button.active { background: #173a6b; color: #fff; border-color: #173a6b; font-weight: 700; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 14px;
+          box-shadow: 0 2px 10px rgba(23,58,107,.08); }
+  .setup { background: #fff7e0; border: 1.5px solid #f0c75e; color: #6d5200;
+           border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; font-size: 15px; line-height: 1.55; }
+  .hidden { display: none !important; }
+  input, select, textarea, button { font-size: 16px; padding: 11px; border-radius: 10px; }
+  input, select, textarea { width: 100%; border: 1.5px solid #c9d2de; margin-bottom: 10px; background: #fff; }
+  textarea { min-height: 84px; resize: vertical; }
+  label { display: block; font-size: 13px; color: #678; margin-bottom: 4px; }
+  button.primary { width: 100%; background: #1a7f4b; color: #fff; border: none; font-weight: 700; cursor: pointer; }
+  button.blue { background: #173a6b; color: #fff; border: none; font-weight: 700; cursor: pointer; }
+  button.ghost { background: none; border: none; color: #678; cursor: pointer; width: 100%; }
+  button.small { padding: 6px 10px; font-size: 13px; border: 1.5px solid #c9d8ea;
+                 background: #fff; border-radius: 999px; cursor: pointer; margin: 2px 2px 2px 0; }
+  button.small.danger { color: #c0392b; border-color: #efc4c0; }
+  .err { color: #c0392b; text-align: center; min-height: 20px; font-size: 14px; margin-top: 6px; }
+  .okmsg { color: #1a7f4b; text-align: center; min-height: 20px; font-size: 14px; margin-top: 6px; }
+  nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  nav.tabs button { flex: 1 1 auto; min-width: 92px; padding: 10px 6px; border: 2px solid #d7e3f2;
+    background: #fff; border-radius: 12px; font-size: 15px; cursor: pointer; }
+  nav.tabs button.active { background: #173a6b; color: #fff; border-color: #173a6b; font-weight: 700; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: #f4f8fd; border-radius: 14px; padding: 14px; text-align: center; }
+  .stat .num { font-size: 28px; font-weight: 800; color: #173a6b; }
+  .stat .lbl { font-size: 13px; color: #678; margin-top: 2px; }
+  .row-item { border-bottom: 1px solid #eef2f5; padding: 11px 2px; font-size: 15px; }
+  .row-item .main { font-weight: 700; }
+  .row-item .sub { color: #678; font-size: 13px; margin-top: 2px; line-height: 1.5; word-break: break-word; }
+  .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
+           background: #e8f0fa; color: #173a6b; margin-left: 6px; vertical-align: 1px; }
+  .badge.warn { background: #fdecea; color: #c0392b; }
+  .badge.good { background: #e2f4e8; color: #1a7f4b; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+  .qrbox { text-align: center; padding: 8px 0; }
+  .qrbox img { width: 180px; height: 180px; }
+  .linkbox { word-break: break-all; font-size: 13px; color: #456; background: #f4f8fd;
+             border-radius: 10px; padding: 10px; margin: 8px 0; }
+  h2.sec { font-size: 18px; margin-bottom: 10px; color: #173a6b; }
+  .muted { color: #678; font-size: 14px; line-height: 1.55; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="appTitle">Gestion de tutorat</h1>
+    <div class="lang-switch" id="langSwitch">
+      <button data-lang="fr" onclick="setLang('fr')">Français</button>
+      <button data-lang="en" onclick="setLang('en')">English</button>
+      <button data-lang="zh" onclick="setLang('zh')">中文</button>
+    </div>
+  </header>
+
+  <!-- 未填 API 网址时的设置提示（不假装已连数据库） -->
+  <div id="setupBanner" class="setup hidden"></div>
+
+  <!-- 入口：老师登录 / 学生说明 -->
+  <div id="homeCard" class="card">
+    <h2 class="sec" id="teacherLoginTitle"></h2>
+    <input id="teacherPassword" type="password" autocomplete="current-password">
+    <button class="primary" id="teacherLoginBtn" onclick="teacherLogin()"></button>
+    <div class="err" id="homeErr"></div>
+    <hr style="border:none;border-top:1px solid #eef2f5;margin:14px 0">
+    <p class="muted" id="studentHint"></p>
+  </div>
+
+  <!-- 老师端 -->
+  <div id="teacherApp" class="hidden">
+    <nav class="tabs" id="teacherTabs"></nav>
+    <div id="teacherBody"></div>
+    <button class="ghost" id="teacherLogoutBtn" onclick="logout()"></button>
+  </div>
+
+  <!-- 学生端（专属链接 ?t=token） -->
+  <div id="studentApp" class="hidden">
+    <div id="studentBody"></div>
+  </div>
+</div>
+
+<script>
+/* ★★★ 部署 Apps Script 后，把 Web 应用网址填在引号里 ★★★
+   例：const API_URL = "https://script.google.com/macros/s/AKfyc.../exec";
+   未填时页面只显示设置提示，不会假装连上数据库。 */
+const API_URL = "https://script.google.com/macros/s/AKfycbxTOxD9J9LP_jqgs3Rac0M0AaLokUm9OUDcf34q9cYvlJh4Kn_8HoCpQVPb3bw2q1vo/exec";
+
+/* ===== 三语：法语在前、英语其次、中文（魁省惯例） ===== */
+const I18N = {
+  fr: { title:"Gestion de tutorat", teacherLogin:"Espace enseignant",
+    pwPh:"Mot de passe enseignant", login:"Ouvrir la console",
+    studentHint:"Élèves et parents : ouvrez votre lien personnel (code QR) pour voir vos cours, factures et devoirs. Sans lien, demandez-le à l'enseignant.",
+    setup:"⚙️ Configuration requise : l'adresse API n'est pas encore remplie. Déployez d'abord Code.gs comme application Web Apps Script, puis collez l'URL dans API_URL en haut du fichier index.html (voir README-部署步骤.md). Aucune base de données n'est connectée pour le moment.",
+    logout:"Se déconnecter", dashboard:"Tableau de bord", students:"Élèves",
+    lessons:"Cours / calendrier", invoices:"Factures", packages:"Forfaits",
+    homework:"Devoirs", messages:"Messages", add:"Ajouter", edit:"Modifier",
+    del:"Supprimer", save:"Enregistrer", cancel:"Annuler", copy:"Copier le lien",
+    copied:"Lien copié ✓", qr:"Lien personnel / QR", resetToken:"Réinitialiser le lien",
+    confirmDel:"Supprimer cet enregistrement ?", remind:"Créer un rappel",
+    activeStudents:"Élèves actifs", lessonsMonth:"Cours ce mois-ci",
+    incomeMonth:"Revenus encaissés ce mois-ci", incomeTotal:"Revenus encaissés (total)",
+    unpaid:"Factures impayées", toGrade:"Devoirs à corriger",
+    broadcastNote:"Ici, on enregistre le message de diffusion ; copiez le texte pour l'envoyer par WhatsApp ou courriel.",
+    copyText:"Copier le texte", submitHw:"Soumettre le devoir",
+    yourProfile:"Mon profil", yourLessons:"Mes cours", yourInvoices:"Mes factures",
+    yourPackages:"Mes forfaits", yourHomework:"Mes devoirs", yourMessages:"Messages",
+    submissionPh:"Écrivez votre réponse ici…", submitted:"Soumis ✓",
+    empty:"Aucun enregistrement.", loading:"Chargement…",
+    errNet:"Échec de connexion. Vérifiez l'adresse API et réessayez.",
+    allStudents:"Tous les élèves", searchPh:"Rechercher…" },
+  en: { title:"Tutoring Manager", teacherLogin:"Teacher login",
+    pwPh:"Teacher password", login:"Open teacher console",
+    studentHint:"Students and parents: open your personal link (QR code) to see your lessons, invoices and homework. No link? Ask the teacher.",
+    setup:"⚙️ Setup required: the API address is not filled in yet. First deploy Code.gs as an Apps Script Web App, then paste its URL into API_URL at the top of index.html (see README-部署步骤.md). No database is connected yet.",
+    logout:"Log out", dashboard:"Dashboard", students:"Students",
+    lessons:"Lessons / calendar", invoices:"Invoices", packages:"Packages",
+    homework:"Homework", messages:"Messages", add:"Add", edit:"Edit",
+    del:"Delete", save:"Save", cancel:"Cancel", copy:"Copy link",
+    copied:"Link copied ✓", qr:"Personal link / QR", resetToken:"Reset link",
+    confirmDel:"Delete this record?", remind:"Create reminder",
+    activeStudents:"Active students", lessonsMonth:"Lessons this month",
+    incomeMonth:"Income received this month", incomeTotal:"Income received (total)",
+    unpaid:"Unpaid invoices", toGrade:"Homework to grade",
+    broadcastNote:"This records the broadcast message; copy the text to send it by WhatsApp or email.",
+    copyText:"Copy text", submitHw:"Submit homework",
+    yourProfile:"My profile", yourLessons:"My lessons", yourInvoices:"My invoices",
+    yourPackages:"My packages", yourHomework:"My homework", yourMessages:"Messages",
+    submissionPh:"Write your answer here…", submitted:"Submitted ✓",
+    empty:"No records.", loading:"Loading…",
+    errNet:"Connection failed. Check the API address and try again.",
+    allStudents:"All students", searchPh:"Search…" },
+  zh: { title:"家教管理", teacherLogin:"老师登录",
+    pwPh:"老师密码", login:"进入老师控制台",
+    studentHint:"学生和家长：请打开你的专属链接（二维码）查看课程、账单和功课。没有链接请向老师索取。",
+    setup:"⚙️ 尚未完成设置：API 网址还没填。请先把 Code.gs 部署为 Apps Script Web 应用，再把网址填进 index.html 顶部的 API_URL（见 README-部署步骤.md）。目前没有连接任何数据库。",
+    logout:"退出登录", dashboard:"收入看板", students:"学生档案",
+    lessons:"排课日历", invoices:"账单 / 催收", packages:"课程包",
+    homework:"功课", messages:"群发提醒", add:"新增", edit:"修改",
+    del:"删除", save:"保存", cancel:"取消", copy:"复制链接",
+    copied:"链接已复制 ✓", qr:"专属链接 / 二维码", resetToken:"重置链接",
+    confirmDel:"确定删除这条记录？", remind:"生成催收提醒",
+    activeStudents:"在读学生", lessonsMonth:"本月课程",
+    incomeMonth:"本月已收收入", incomeTotal:"累计已收收入",
+    unpaid:"未付账单", toGrade:"待批改功课",
+    broadcastNote:"这里记录群发提醒内容；复制文字后用 WhatsApp 或电邮发送。",
+    copyText:"复制文字", submitHw:"提交功课",
+    yourProfile:"我的资料", yourLessons:"我的课程", yourInvoices:"我的账单",
+    yourPackages:"我的课程包", yourHomework:"我的功课", yourMessages:"提醒消息",
+    submissionPh:"在这里写你的答案…", submitted:"已提交 ✓",
+    empty:"暂无记录。", loading:"加载中…",
+    errNet:"连接失败，请检查 API 网址后重试。",
+    allStudents:"全部学生", searchPh:"搜索…" }
+};
+let lang = localStorage.getItem("tutor_lang") || "fr";
+function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.fr[k] || k; }
+function setLang(l) { lang = l; localStorage.setItem("tutor_lang", l); renderChrome(); rerender(); }
+
+/* ===== 字段定义（标签法/英/中，顺序即表单顺序） ===== */
+const F = (key, fr, en, zh, type, opts) => ({ key, label: { fr, en, zh }, type: type || "text", opts });
+const STATUS_STUDENT = ["active", "paused", "ended"];
+const FIELDS = {
+  students: [
+    F("code","Nº d'élève","Student ID","学号","readonly"),
+    F("name","Nom","Name","姓名"), F("birthdate","Naissance","Birthdate","生日","date"),
+    F("grade","Niveau scolaire","Grade","年级"), F("school","École","School","学校"),
+    F("home_phone","Tél. domicile","Home phone","住宅电话","tel"),
+    F("address","Adresse","Address","地址"),
+    F("parent1_name","Parent 1 — nom","Parent 1 name","家长1姓名"),
+    F("parent1_phone","Parent 1 — tél.","Parent 1 phone","家长1电话","tel"),
+    F("parent1_email","Parent 1 — courriel","Parent 1 email","家长1邮箱","email"),
+    F("parent2_name","Parent 2 — nom","Parent 2 name","家长2姓名"),
+    F("parent2_phone","Parent 2 — tél.","Parent 2 phone","家长2电话","tel"),
+    F("parent2_email","Parent 2 — courriel","Parent 2 email","家长2邮箱","email"),
+    F("subject","Matière","Subject","科目"), F("level","Niveau","Level","程度"),
+    F("rate_per_lesson","Tarif / cours ($)","Rate / lesson ($)","每课收费 ($)","number"),
+    F("lesson_duration","Durée (min)","Duration (min)","课时（分钟）","number"),
+    F("start_date","Date de début","Start date","开始日期","date"),
+    F("status","Statut","Status","状态","select", STATUS_STUDENT),
+    F("notes","Notes","Notes","备注","textarea")
+  ],
+  lessons: [
+    F("student_code","Élève","Student","学生","student"),
+    F("date","Date","Date","日期","date"), F("start_time","Heure","Start time","开始时间","time"),
+    F("duration_min","Durée (min)","Duration (min)","时长（分钟）","number"),
+    F("subject","Matière","Subject","科目"), F("location","Lieu","Location","地点"),
+    F("status","Statut","Status","状态","select",["scheduled","done","cancelled","no_show"]),
+    F("notes","Notes","Notes","备注","textarea")
+  ],
+  invoices: [
+    F("student_code","Élève","Student","学生","student"),
+    F("period","Période","Period","账期"), F("amount","Montant ($ CAD)","Amount ($ CAD)","金额 ($ CAD)","number"),
+    F("due_date","Échéance","Due date","到期日","date"),
+    F("status","Statut","Status","状态","select",["unpaid","partial","paid","overdue","cancelled"]),
+    F("paid_date","Payé le","Paid date","付款日期","date"),
+    F("paid_amount","Montant payé ($ CAD)","Paid amount ($ CAD)","已付金额 ($ CAD)","number"),
+    F("method","Mode de paiement","Method","付款方式"), F("notes","Notes","Notes","备注","textarea")
+  ],
+  packages: [
+    F("student_code","Élève","Student","学生","student"),
+    F("name","Nom du forfait","Package name","课程包名称"),
+    F("total_lessons","Cours inclus","Total lessons","总课时","number"),
+    F("used_lessons","Cours utilisés","Used lessons","已用课时","number"),
+    F("price","Prix ($ CAD)","Price ($ CAD)","价格 ($ CAD)","number"),
+    F("purchase_date","Acheté le","Purchase date","购买日期","date"),
+    F("expiry_date","Expire le","Expiry date","到期日","date"),
+    F("status","Statut","Status","状态","select",["active","used_up","expired","refunded"]),
+    F("notes","Notes","Notes","备注","textarea")
+  ],
+  homework: [
+    F("student_code","Élève","Student","学生","student"),
+    F("title","Titre","Title","标题"), F("subject","Matière","Subject","科目"),
+    F("assigned_date","Donné le","Assigned date","布置日期","date"),
+    F("due_date","À remettre le","Due date","截止日期","date"),
+    F("description","Consignes","Description","说明","textarea"),
+    F("submission","Réponse de l'élève","Student submission","学生提交","textarea"),
+    F("status","Statut","Status","状态","select",["assigned","submitted","graded","late"]),
+    F("score","Note","Score","分数"), F("feedback","Commentaires","Feedback","批改反馈","textarea")
+  ],
+  messages: [
+    F("date","Date","Date","日期","date"),
+    F("audience","Destinataires (all ou nº)","Audience (all or ID)","接收人（all 或学号）"),
+    F("channel","Canal","Channel","渠道","select",["whatsapp","email","sms","record"]),
+    F("subject","Objet","Subject","主题"), F("content","Message","Message","内容","textarea"),
+    F("sent_count","Nombre envoyé","Sent count","发送人数","number"),
+    F("status","Statut","Status","状态","select",["draft","sent"]),
+    F("notes","Notes","Notes","备注","textarea")
+  ]
+};
+const TABS = ["dashboard","students","lessons","invoices","packages","homework","messages"];
+
+/* ===== 状态 ===== */
+let DATA = null;          // 老师端全部数据
+let STUDENT = null;       // 学生端数据
+let teacherPw = sessionStorage.getItem("tutor_pw") || "";
+let currentTab = "dashboard";
+let editing = null;       // {table, row} 或 null
+let searchText = "";
+const tokenParam = new URLSearchParams(location.search).get("t");
+
+/* ===== API（照跳格大冒险：GET 查学生；POST text/plain 免 CORS 预检） ===== */
+async function apiGet(params) {
+  const r = await fetch(API_URL + "?" + new URLSearchParams(params));
+  return r.json();
+}
+async function apiPost(body) {
+  const r = await fetch(API_URL, { method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(body) });
+  return r.json();
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const money = n => (Number(n) || 0).toFixed(2) + " $ CAD";
+function studentName(code) {
+  const s = (DATA?.students || []).find(x => String(x.code) === String(code));
+  return s ? s.name + " (" + s.code + ")" : String(code || "");
+}
+function personalLink(token) {
+  return location.origin + location.pathname + "?t=" + encodeURIComponent(token);
+}
+</script>
+<script>
+/* ===== 界面骨架 ===== */
+function renderChrome() {
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+  document.getElementById("appTitle").textContent = t("title");
+  document.querySelectorAll("#langSwitch button").forEach(b =>
+    b.classList.toggle("active", b.dataset.lang === lang));
+  document.getElementById("teacherLoginTitle").textContent = t("teacherLogin");
+  document.getElementById("teacherPassword").placeholder = t("pwPh");
+  document.getElementById("teacherLoginBtn").textContent = t("login");
+  document.getElementById("studentHint").textContent = t("studentHint");
+  document.getElementById("teacherLogoutBtn").textContent = t("logout");
+  const banner = document.getElementById("setupBanner");
+  banner.textContent = t("setup");
+  banner.classList.toggle("hidden", !!API_URL);
+  document.getElementById("teacherTabs").innerHTML = TABS.map(tab =>
+    `<button class="${tab === currentTab ? "active" : ""}" onclick="switchTab('${tab}')">${esc(t(tab))}</button>`).join("");
+}
+function show(id) {
+  ["homeCard","teacherApp","studentApp"].forEach(x =>
+    document.getElementById(x).classList.toggle("hidden", x !== id));
+}
+function rerender() {
+  if (STUDENT) renderStudent();
+  else if (DATA) renderTeacher();
+}
+function switchTab(tab) { currentTab = tab; editing = null; searchText = ""; renderChrome(); renderTeacher(); }
+function logout() {
+  teacherPw = ""; DATA = null;
+  sessionStorage.removeItem("tutor_pw");
+  show("homeCard");
+}
+
+/* ===== 老师端 ===== */
+async function teacherLogin() {
+  const err = document.getElementById("homeErr");
+  if (!API_URL) { err.textContent = t("setup"); return; }
+  teacherPw = document.getElementById("teacherPassword").value;
+  err.textContent = t("loading");
+  try {
+    const d = await apiPost({ action: "teacher_all", password: teacherPw });
+    if (!d.ok) { err.textContent = d.error || t("errNet"); return; }
+    DATA = d;
+    sessionStorage.setItem("tutor_pw", teacherPw);
+    err.textContent = "";
+    show("teacherApp"); renderChrome(); renderTeacher();
+  } catch (e) { err.textContent = t("errNet"); }
+}
+async function refresh() {
+  const d = await apiPost({ action: "teacher_all", password: teacherPw });
+  if (d.ok) { DATA = d; renderTeacher(); }
+}
+function renderTeacher() {
+  const el = document.getElementById("teacherBody");
+  if (currentTab === "dashboard") { el.innerHTML = dashboardHtml(); return; }
+  el.innerHTML = tableHtml(currentTab);
+}
+function dashboardHtml() {
+  const month = new Date().toISOString().slice(0, 7);
+  const paid = DATA.invoices.filter(i => i.status === "paid" || i.status === "partial");
+  const incomeMonth = paid.filter(i => String(i.paid_date).slice(0, 7) === month)
+    .reduce((a, i) => a + (Number(i.paid_amount) || 0), 0);
+  const incomeTotal = paid.reduce((a, i) => a + (Number(i.paid_amount) || 0), 0);
+  const unpaid = DATA.invoices.filter(i => ["unpaid","overdue","partial"].includes(i.status));
+  const unpaidAmt = unpaid.reduce((a, i) =>
+    a + Math.max(0, (Number(i.amount) || 0) - (Number(i.paid_amount) || 0)), 0);
+  const stats = [
+    [DATA.students.filter(s => s.status === "active").length, t("activeStudents")],
+    [DATA.lessons.filter(l => String(l.date).slice(0, 7) === month).length, t("lessonsMonth")],
+    [money(incomeMonth), t("incomeMonth")],
+    [money(incomeTotal), t("incomeTotal")],
+    [unpaid.length + " · " + money(unpaidAmt), t("unpaid")],
+    [DATA.homework.filter(h => h.status === "submitted").length, t("toGrade")]
+  ];
+  const upcoming = DATA.lessons
+    .filter(l => l.status === "scheduled" && String(l.date) >= new Date().toISOString().slice(0, 10))
+    .sort((a, b) => String(a.date + a.start_time).localeCompare(String(b.date + b.start_time)))
+    .slice(0, 10);
+  return `<div class="card"><div class="stats">${stats.map(([n, l]) =>
+      `<div class="stat"><div class="num">${esc(n)}</div><div class="lbl">${esc(l)}</div></div>`).join("")}
+    </div></div>
+    <div class="card"><h2 class="sec">${esc(t("lessons"))}</h2>
+    ${upcoming.length ? upcoming.map(l => rowHtml("lessons", l, false)).join("") : `<p class="muted">${esc(t("empty"))}</p>`}
+    </div>`;
+}
+function summaryLine(table, r) {
+  const bits = {
+    students: [r.grade, r.subject, r.parent1_name, r.parent1_phone, r.status],
+    lessons: [r.date, r.start_time, r.subject, r.location, r.status],
+    invoices: [r.period, money(r.amount), r.due_date, r.status,
+               r.paid_amount ? money(r.paid_amount) : ""],
+    packages: [r.name, (r.used_lessons || 0) + "/" + (r.total_lessons || 0),
+               money(r.price), r.expiry_date, r.status],
+    homework: [r.subject, r.due_date, r.status, r.score],
+    messages: [r.date, r.audience, r.channel, r.status]
+  }[table] || [];
+  return bits.filter(x => x !== "" && x != null).map(esc).join(" · ");
+}
+function mainLine(table, r) {
+  if (table === "students") return esc(r.name) + " (" + esc(r.code) + ")";
+  if (table === "messages") return esc(r.subject || r.content || "");
+  if (table === "homework") return esc(r.title) + " — " + esc(studentName(r.student_code));
+  return esc(studentName(r.student_code));
+}
+function rowHtml(table, r, withButtons = true) {
+  const id = table === "students" ? r.code : r.id;
+  let extra = "";
+  if (table === "students" && r.token) {
+    const link = personalLink(r.token);
+    extra = `<div class="qrbox">
+        <img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(link)}">
+        <div class="linkbox">${esc(link)}</div>
+        <button class="small" onclick="copyText('${esc(link)}')">${esc(t("copy"))}</button>
+        <button class="small" onclick="resetToken('${esc(r.code)}')">${esc(t("resetToken"))}</button>
+      </div>`;
+  }
+  if (table === "invoices" && ["unpaid","overdue","partial"].includes(r.status)) {
+    extra = `<button class="small" onclick="remindInvoice('${esc(r.id)}')">${esc(t("remind"))}</button>`;
+  }
+  if (table === "messages") {
+    extra = `<button class="small" onclick="copyMessage('${esc(r.id)}')">${esc(t("copyText"))}</button>`;
+  }
+  return `<div class="row-item">
+    <div class="main">${mainLine(table, r)}</div>
+    <div class="sub">${summaryLine(table, r)}</div>
+    ${withButtons ? `<button class="small" onclick="startEdit('${table}','${esc(id)}')">${esc(t("edit"))}</button>
+    <button class="small danger" onclick="deleteRow('${table}','${esc(id)}')">${esc(t("del"))}</button>${extra}` : ""}
+  </div>`;
+}
+function tableHtml(table) {
+  let rows = [...(DATA[table] || [])];
+  if (table === "lessons") rows.sort((a, b) =>
+    String(b.date + b.start_time).localeCompare(String(a.date + a.start_time)));
+  if (searchText) {
+    const q = searchText.toLowerCase();
+    rows = rows.filter(r => JSON.stringify(r).toLowerCase().includes(q));
+  }
+  const form = editing && editing.table === table ? formHtml(table, editing.row) : "";
+  return `<div class="card">
+    <h2 class="sec">${esc(t(table))}</h2>
+    ${table === "messages" ? `<p class="muted">${esc(t("broadcastNote"))}</p><div style="height:8px"></div>` : ""}
+    <input id="searchBox" placeholder="${esc(t("searchPh"))}" value="${esc(searchText)}"
+      oninput="onSearch(this.value)">
+    <button class="blue" style="width:100%" onclick="startEdit('${table}','')">${esc(t("add"))}</button>
+    <div class="err" id="tableErr"></div><div class="okmsg" id="tableOk"></div>
+    ${form}
+    ${rows.length ? rows.map(r => rowHtml(table, r)).join("") : `<p class="muted">${esc(t("empty"))}</p>`}
+  </div>`;
+}
+function formHtml(table, row) {
+  const fields = FIELDS[table].map(f => {
+    const v = row[f.key] ?? "";
+    let input;
+    if (f.type === "readonly") {
+      input = `<input value="${esc(v)}" readonly data-key="${f.key}">`;
+    } else if (f.type === "student") {
+      input = `<select data-key="${f.key}">${DATA.students.map(s =>
+        `<option value="${esc(s.code)}" ${String(s.code) === String(v) ? "selected" : ""}>${esc(s.name)} (${esc(s.code)})</option>`).join("")}</select>`;
+    } else if (f.type === "select") {
+      input = `<select data-key="${f.key}">${f.opts.map(o =>
+        `<option value="${esc(o)}" ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    } else if (f.type === "textarea") {
+      input = `<textarea data-key="${f.key}">${esc(v)}</textarea>`;
+    } else {
+      input = `<input type="${f.type}" value="${esc(v)}" data-key="${f.key}">`;
+    }
+    return `<div><label>${esc(f.label[lang])}</label>${input}</div>`;
+  }).join("");
+  return `<div class="card" style="background:#f4f8fd">
+    <div class="grid2">${fields}</div>
+    <button class="primary" onclick="saveRow('${table}')">${esc(t("save"))}</button>
+    <button class="ghost" onclick="editing=null;renderTeacher()">${esc(t("cancel"))}</button>
+  </div>`;
+}
+function startEdit(table, id) {
+  const key = table === "students" ? "code" : "id";
+  const found = id ? (DATA[table] || []).find(r => String(r[key]) === String(id)) : null;
+  editing = { table, row: found ? { ...found } : {} };
+  renderTeacher();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+async function saveRow(table) {
+  const row = { ...editing.row };
+  document.querySelectorAll("[data-key]").forEach(el => row[el.dataset.key] = el.value);
+  const action = table === "students" && !row.code ? "teacher_add_student" : "teacher_save";
+  const d = await apiPost({ action, password: teacherPw, table, row });
+  if (!d.ok) { document.getElementById("tableErr").textContent = d.error || t("errNet"); return; }
+  editing = null;
+  await refresh();
+}
+async function deleteRow(table, id) {
+  if (!confirm(t("confirmDel"))) return;
+  const d = await apiPost({ action: "teacher_delete", password: teacherPw, table, id });
+  if (!d.ok) { alert(d.error || t("errNet")); return; }
+  await refresh();
+}
+async function resetToken(code) {
+  const d = await apiPost({ action: "teacher_reset_token", password: teacherPw, code });
+  if (!d.ok) { alert(d.error || t("errNet")); return; }
+  await refresh();
+}
+async function remindInvoice(id) {
+  const inv = DATA.invoices.find(i => String(i.id) === String(id));
+  if (!inv) return;
+  const due = Math.max(0, (Number(inv.amount) || 0) - (Number(inv.paid_amount) || 0));
+  const content = {
+    fr: `Bonjour, petit rappel : la facture ${inv.period || ""} de ${money(due)} est due le ${inv.due_date || ""}. Merci !`,
+    en: `Hello, a friendly reminder: invoice ${inv.period || ""} of ${money(due)} is due on ${inv.due_date || ""}. Thank you!`,
+    zh: `您好，提醒一下：${inv.period || ""} 账单 ${money(due)} 将于 ${inv.due_date || ""} 到期，谢谢！`
+  }[lang];
+  const d = await apiPost({ action: "teacher_save", password: teacherPw, table: "messages",
+    row: { date: new Date().toISOString().slice(0, 10), audience: inv.student_code,
+           channel: "record", subject: "Invoice reminder / Rappel / 催收提醒",
+           content, sent_count: 1, status: "draft" } });
+  if (!d.ok) { alert(d.error || t("errNet")); return; }
+  currentTab = "messages"; renderChrome(); await refresh();
+}
+function onSearch(v) {
+  searchText = v;
+  renderTeacher();
+  const box = document.getElementById("searchBox");
+  if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+}
+function copyMessage(id) {
+  const m = (DATA.messages || []).find(x => String(x.id) === String(id));
+  if (m) copyText(String(m.content || ""));
+}
+function copyText(text) {
+  navigator.clipboard?.writeText(text).then(() => alert(t("copied")));
+}
+
+/* ===== 学生端 ===== */
+async function loadStudent() {
+  show("studentApp");
+  const el = document.getElementById("studentBody");
+  el.innerHTML = `<div class="card"><p class="muted">${esc(t("loading"))}</p></div>`;
+  try {
+    const d = await apiGet({ action: "student", t: tokenParam });
+    if (!d.ok) { el.innerHTML = `<div class="card"><p class="err">${esc(d.error || t("errNet"))}</p></div>`; return; }
+    STUDENT = d;
+    renderStudent();
+  } catch (e) {
+    el.innerHTML = `<div class="card"><p class="err">${esc(t("errNet"))}</p></div>`;
+  }
+}
+function stuSection(titleKey, rows, render) {
+  return `<div class="card"><h2 class="sec">${esc(t(titleKey))}</h2>
+    ${rows.length ? rows.map(render).join("") : `<p class="muted">${esc(t("empty"))}</p>`}</div>`;
+}
+function renderStudent() {
+  const s = STUDENT.student;
+  const profile = FIELDS.students
+    .filter(f => s[f.key] !== "" && s[f.key] != null)
+    .map(f => `<div class="row-item"><span class="sub">${esc(f.label[lang])}</span>
+               <div class="main">${esc(s[f.key])}</div></div>`).join("");
+  document.getElementById("studentBody").innerHTML =
+    `<div class="card"><h2 class="sec">${esc(s.name)} (${esc(s.code)})</h2>${profile}</div>` +
+    stuSection("yourLessons", [...STUDENT.lessons].sort((a, b) =>
+      String(b.date).localeCompare(String(a.date))), l =>
+      `<div class="row-item"><div class="main">${esc(l.date)} ${esc(l.start_time)} · ${esc(l.subject)}</div>
+       <div class="sub">${esc(l.location)} · ${esc(l.duration_min)} min · ${esc(l.status)}</div></div>`) +
+    stuSection("yourInvoices", STUDENT.invoices, i =>
+      `<div class="row-item"><div class="main">${esc(i.period)} · ${money(i.amount)}
+       <span class="badge ${i.status === "paid" ? "good" : "warn"}">${esc(i.status)}</span></div>
+       <div class="sub">${esc(i.due_date)}${i.paid_amount ? " · " + money(i.paid_amount) : ""}</div></div>`) +
+    stuSection("yourPackages", STUDENT.packages, p =>
+      `<div class="row-item"><div class="main">${esc(p.name)}</div>
+       <div class="sub">${esc(p.used_lessons || 0)}/${esc(p.total_lessons || 0)} · ${esc(p.expiry_date)} · ${esc(p.status)}</div></div>`) +
+    stuSection("yourHomework", STUDENT.homework, h =>
+      `<div class="row-item"><div class="main">${esc(h.title)}
+       <span class="badge ${h.status === "graded" ? "good" : ""}">${esc(h.status)}</span></div>
+       <div class="sub">${esc(h.subject)} · ${esc(h.due_date)}${h.score ? " · " + esc(h.score) : ""}</div>
+       ${h.description ? `<div class="sub">${esc(h.description)}</div>` : ""}
+       ${h.feedback ? `<div class="sub">${esc(h.feedback)}</div>` : ""}
+       <textarea id="hw-${esc(h.id)}" placeholder="${esc(t("submissionPh"))}">${esc(h.submission || "")}</textarea>
+       <button class="blue" style="width:100%" onclick="submitHomework('${esc(h.id)}')">${esc(t("submitHw"))}</button>
+       <div class="okmsg" id="hwok-${esc(h.id)}"></div></div>`) +
+    stuSection("yourMessages", STUDENT.messages, m =>
+      `<div class="row-item"><div class="main">${esc(m.subject)}</div>
+       <div class="sub">${esc(m.date)}</div><div>${esc(m.content)}</div></div>`);
+}
+async function submitHomework(id) {
+  const text = document.getElementById("hw-" + id).value.trim();
+  const d = await apiPost({ action: "student_submit_homework",
+    token: tokenParam, id, submission: text });
+  const okEl = document.getElementById("hwok-" + id);
+  if (!d.ok) { okEl.textContent = d.error || t("errNet"); okEl.style.color = "#c0392b"; return; }
+  okEl.textContent = t("submitted");
+  const hw = STUDENT.homework.find(h => String(h.id) === String(id));
+  if (hw) { hw.submission = text; hw.status = "submitted"; }
+}
+
+/* ===== 启动 ===== */
+renderChrome();
+if (tokenParam && API_URL) loadStudent();
+else if (tokenParam && !API_URL) {
+  show("studentApp");
+  document.getElementById("studentBody").innerHTML =
+    `<div class="setup">${esc(t("setup"))}</div>`;
+} else if (teacherPw && API_URL) {
+  document.getElementById("teacherPassword").value = teacherPw;
+  teacherLogin();
+}
+</script>
+</body>
+</html>
